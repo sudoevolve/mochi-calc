@@ -1,0 +1,14 @@
+# 构建产物（build.py / cl.exe / rc.exe 生成）
+build/
+*.obj
+*.res
+*.pdb
+*.ilk
+*.exe
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 本地临时目录
+scratch/

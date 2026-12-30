@@ -1,0 +1,7 @@
+// Mochi Calc 的 Win32 资源脚本（用 rc.exe 编译成 .res 再交给链接器）
+// 101 = 内嵌字体（RCDATA）：子集化后的 ZCOOL QingKe HuangYou（OFL 1.1），
+//       运行时会释放到 %TEMP% 缓存再交给 aino 加载，所以交付时只需要一个 exe。
+// 1   = 应用图标（RT_GROUP_ICON）：cfg.icon_path 留空时 aino 会自动从 exe 的资源 ID 1
+//       加载标题栏 / 任务栏 / Alt+Tab 图标，资源管理器里的 exe 图标也用这一组。
+101 RCDATA "assets\\font_subset.ttf"
+1 ICON "assets\\app.ico"
