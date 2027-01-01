@@ -2,7 +2,7 @@
 
 <img src="assets/icon.png" width="96" alt="Mochi Calc 图标">
 
-用 aino v0.5.8（C++17 单头文件 GUI 库）写的 Q 弹糖果风计算器：按钮按下去会压扁回弹，屏幕里住着一只会眨眼、会做表情的麻薯团子，按下等号撒花。成品是单个 `JellyCalc.exe`，双击即用，无控制台窗口，字体和图标都已内嵌，可在 [Releases](https://github.com/sudoevolve/mochi-calc/releases/latest) 下载。
+用 aino v0.5.8（C++17 单头文件 GUI 库）写的 Q 弹糖果风计算器：按钮按下去会压扁回弹，屏幕里住着一只会眨眼、会做表情的麻薯团子，按下等号撒花。成品是单个 `JellyCalc.exe`（Windows），双击即用，无控制台窗口，字体和图标都已内嵌；另有 Android 手机版 `MochiCalc.apk`（竖屏触屏），都在 [Releases](https://github.com/sudoevolve/mochi-calc/releases/latest) 下载。
 
 ## 截图
 
@@ -15,6 +15,24 @@
 | 长数字自动缩字号 | 百分比 | 键盘输入 |
 | --- | --- | --- |
 | ![长数字](screenshots/05_long_digits.png) | ![百分比](screenshots/06_percent.png) | ![键盘输入](screenshots/07_keyboard.png) |
+
+## 手机版（Android）
+
+`MochiCalc.apk` 与桌面版是同一份 `main.cpp`：在 Android 上用 aino 的 NativeActivity 后端渲染，整个 420×644 的界面等比缩放后居中，按钮依旧是弹簧 Q 弹手感，触摸点按即可。
+
+- 系统要求：Android 10（API 29）及以上，arm64-v8a
+- 下载：[Releases](https://github.com/sudoevolve/mochi-calc/releases/latest) 里的 `MochiCalc.apk`
+- 字体：手机版使用系统字体（桌面版内嵌的站酷庆科黄油体不随 APK 分发）
+
+自行构建（需要 Python 3.10+、JDK 17+、Android SDK Platform 35 / Build-Tools / NDK 26+ / CMake + Ninja）：
+
+```sh
+python android/build_apk.py          # 输出 android/build/MochiCalc.apk
+```
+
+APK 内含 FreeType 字体渲染代码（FTL 许可）：
+
+This software is based in part on the work of the FreeType Team (https://freetype.org/).
 
 ## 许可
 

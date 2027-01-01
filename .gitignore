@@ -12,3 +12,7 @@ __pycache__/
 
 # 本地临时目录
 scratch/
+
+# Android 构建产物
+android/build/
+*.apk

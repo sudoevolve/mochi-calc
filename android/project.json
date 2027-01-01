@@ -1,0 +1,10 @@
+{
+  "name": "Mochi Calc",
+  "application_id": "com.sudoevolve.mochicalc",
+  "version_name": "1.1.0",
+  "version_code": 2,
+  "sources": [
+    "main.cpp"
+  ],
+  "apk_name": "MochiCalc"
+}

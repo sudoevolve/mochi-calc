@@ -1202,9 +1202,19 @@ void frame(aino::Ui& ui, AppState& app) {
 
     const aino::Input& in = ui.input();
 
+    // 桌面窗口正好 420×644（scale=1, 偏移 0）；手机 / 平板把整个场景等比缩放后居中，
+    // 命中测试统一用换算回设计坐标的指针位置 (dmx, dmy)。
+    const float W = ui.width(), H = ui.height();
+    const float sceneS = std::min(W / 420.0f, H / 644.0f);
+    const float sceneOx = (W - 420.0f * sceneS) * 0.5f;
+    const float sceneOy = (H - 644.0f * sceneS) * 0.5f;
+    const float dmx = (in.mouse.x - sceneOx) / sceneS;
+    const float dmy = (in.mouse.y - sceneOy) / sceneS;
+
     // 1) 悬停区域 + 鼠标按下归属
     for (int i = 0; i < NUM_KEYS; ++i) {
-        app.hover[static_cast<size_t>(i)] = ui.hovered(app.buttons[static_cast<size_t>(i)].box);
+        app.hover[static_cast<size_t>(i)] =
+            in.pointer_hover && !in.touch_scrolling && app.buttons[static_cast<size_t>(i)].box.contains(dmx, dmy);
         if (app.hover[static_cast<size_t>(i)]) ui.set_cursor(aino::Cursor::Hand);
     }
     if (app.activeBtn < 0 && in.pressed[0]) {
@@ -1291,7 +1301,7 @@ void frame(aino::Ui& ui, AppState& app) {
         needsFrame |= b.sx.step(sxT, k, c, dt);
         needsFrame |= b.sy.step(syT, k, c, dt);
 
-        const float tiltT = hover ? std::clamp((in.mouse.x - b.box.cx()) / b.box.w * 6.0f, -3.0f, 3.0f) : 0.0f;
+        const float tiltT = hover ? std::clamp((dmx - b.box.cx()) / b.box.w * 6.0f, -3.0f, 3.0f) : 0.0f;
         needsFrame |= b.rot.step(tiltT, 230.0f, 10.5f, dt);
         needsFrame |= b.lift.step(heldNow ? 1.0f : (hover ? -2.8f : 0.0f), 300.0f, 13.0f, dt);
     }
@@ -1362,7 +1372,16 @@ void frame(aino::Ui& ui, AppState& app) {
     // 只有真正变化的区域（比如被按下的那颗按钮、眨眼的团子）才会局部重绘。
     ui.clear(Cc::bgTop);
 
-    // 画面最底层：静态背景
+    // 画面最底层：先铺满整个窗口的渐变（桌面窗口就是 420×644，等价于只画场景）
+    if (sceneS != 1.0f || sceneOx != 0.0f || sceneOy != 0.0f)
+        ui.fill_rect_grad({0.0f, 0.0f, W, H}, Cc::bgTop, Cc::bgBot, 0.0f);
+
+    aino::Transform scene;
+    scene.translate = {sceneOx, sceneOy};
+    scene.scale = sceneS;
+    ui.push_transform(scene);
+
+    // 场景内静态背景
     draw_background(ui);
 
     // 整张卡片（含屏幕和按钮）用一个弹簧做极轻微的果冻摇摆。
@@ -1391,6 +1410,7 @@ void frame(aino::Ui& ui, AppState& app) {
 
     draw_title(ui);
     draw_particles(ui, app);
+    ui.pop_transform();
 }
 
 // ---------------------------------------------------------------------------
@@ -1402,6 +1422,8 @@ void frame(aino::Ui& ui, AppState& app) {
 #ifndef IDR_FONT
 #define IDR_FONT 101   // 与 jellycalc.rc 里的资源编号保持一致
 #endif
+
+#ifdef _WIN32
 
 std::string wide_to_utf8(const wchar_t* w) {
     const int n = WideCharToMultiByte(CP_UTF8, 0, w, -1, nullptr, 0, nullptr, nullptr);
@@ -1444,9 +1466,35 @@ std::string release_embedded_font() {
     }
     return wide_to_utf8(path.c_str());
 }
+#else
+// 非 Windows 平台（Android）没有 exe 资源：使用系统字体（中文由系统 Noto Sans CJK 渲染）
+std::string release_embedded_font() { return {}; }
+#endif
 
 }  // namespace
 
+// 桌面与 Android 共用的启动函数：窗口由调用方给出配置
+int run_app(aino::WindowConfig cfg) {
+    aino::Window window(cfg);
+    if (!window.ok()) return 1;
+    AppState app;
+    window.run([&](aino::Ui& ui) { frame(ui, app); });
+    return 0;
+}
+
+#ifdef AINO_PLATFORM_ANDROID
+// ---- Android（NativeActivity）：竖屏手机，触摸点击按键 ----
+static void mochi_android_main(aino::detail::AndroidApp* a) {
+    aino::WindowConfig cfg;
+    cfg.native_surface = a->window;
+    cfg.render_scale = 0.0f;   // 跟满窗口物理分辨率
+    cfg.ime_java_class = "dev.aino.bridge.AinoImeView";
+    cfg.title = "Mochi Calc";
+    cfg.anim_fps = 60.0f;
+    run_app(cfg);
+}
+AINO_ANDROID_MAIN(mochi_android_main)
+#else
 int main() {
     aino::WindowConfig cfg;
     cfg.width = 420;
@@ -1456,17 +1504,12 @@ int main() {
     cfg.center = true;
     // 动画帧率封顶 60fps：高分屏 / 高刷显示器上不再按 120~144Hz 空转
     cfg.anim_fps = 60.0f;
-    // 字体优先用嵌在 exe 里的那份；只有资源缺失时（例如手工编译没带 .res）才退回 exe 旁的 assets
+    // 字体优先用嵌在 exe 里的那份；只有资源缺失时（例如手工编译没带 .rc）才退回 exe 旁的 assets
     std::string font = release_embedded_font();
     if (font.empty()) font = aino::executable_directory() + "assets/ZCOOLQingKeHuangYou-Regular.ttf";
     cfg.font_path = font;
     // 窗口图标（标题栏 / 任务栏 / Alt+Tab）：cfg.icon_path 留空时 aino 自动加载
     // exe 内嵌的图标资源 ID 1（见 jellycalc.rc 与 assets/app.ico），单文件即可带图标
-
-    aino::Window window(cfg);
-    if (!window.ok()) return 1;
-
-    AppState app;
-    window.run([&](aino::Ui& ui) { frame(ui, app); });
-    return 0;
+    return run_app(cfg);
 }
+#endif
