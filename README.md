@@ -23,6 +23,7 @@
 - 系统要求：Android 10（API 29）及以上，arm64-v8a
 - 下载：[Releases](https://github.com/sudoevolve/mochi-calc/releases/latest) 里的 `MochiCalc.apk`
 - 字体：手机版使用系统字体（桌面版内嵌的站酷庆科黄油体不随 APK 分发）
+- 性能（v1.1.1）：手机渲染缓冲按「逻辑尺寸 × 1.5」分配（1080 宽手机约 590×1200，系统放大铺满），并跳过整卡摇摆、整屏缩放这类每次按键都要重绘整屏的动画；按钮弹簧回弹、大数字弹跳、团子表情与撒花都保留
 
 自行构建（需要 Python 3.10+、JDK 17+、Android SDK Platform 35 / Build-Tools / NDK 26+ / CMake + Ninja）：
 

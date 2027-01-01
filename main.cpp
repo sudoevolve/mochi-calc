@@ -31,6 +31,14 @@
 
 namespace {
 
+// 手机端（Android）：优先保住帧率。整卡摇摆会让卡片内全部图元每帧重新光栅化（几乎整屏），
+// 手机 CPU 软光栅扛不住，所以只在桌面保留这个动作；手机仍保留按钮 / 团子 / 显示屏的局部弹跳。
+#ifdef AINO_PLATFORM_ANDROID
+constexpr bool kMobileUi = true;
+#else
+constexpr bool kMobileUi = false;
+#endif
+
 // ---------------------------------------------------------------------------
 //  画布与布局常量（全部使用逻辑像素；窗口固定 420 × 644）
 // ---------------------------------------------------------------------------
@@ -996,9 +1004,11 @@ void draw_display(aino::Ui& ui, const AppState& app, float blink) {
 
     aino::Transform dt;
     dt.origin = {disp.cx(), disp.cy()};
-    // 果冻屏的“晃动”用水平平移代替旋转：旋转会把 fills / 文字全部赶到多边形慢路径上
-    dt.translate = {app.dispRot.x * 1.2f, 0.0f};
-    dt.scale = app.dispScale.x;
+    // 果冻屏的“晃动”用水平平移代替旋转：旋转会把 fills / 文字全部赶到多边形慢路径上。
+    // 手机端跳过整块屏幕的缩放：屏幕底板的渐变 / 内阴影 / 高光都是重活，缩放会让整块屏幕
+    // 每帧重新光栅化；手机只保留大数字弹跳（resScale）、团子表情和按键回弹，伤害面积少一半以上。
+    dt.translate = kMobileUi ? aino::Vec2{0.0f, 0.0f} : aino::Vec2{app.dispRot.x * 1.2f, 0.0f};
+    dt.scale = kMobileUi ? 1.0f : app.dispScale.x;
     ui.push_transform(dt);
 
     ui.fill_rect_grad(disp, Cc::dispTop, Cc::dispBot, 32.0f);
@@ -1387,7 +1397,8 @@ void frame(aino::Ui& ui, AppState& app) {
     // 整张卡片（含屏幕和按钮）用一个弹簧做极轻微的果冻摇摆。
     // 用平移代替旋转：旋转会把卡片里所有圆角填充、文字赶到多边形 / 旋转文字慢路径上。
     aino::Transform ct;
-    ct.translate = {app.cardRot.x * 1.8f, app.cardRot.x * 0.35f};
+    ct.translate = kMobileUi ? aino::Vec2{0.0f, 0.0f}
+                             : aino::Vec2{app.cardRot.x * 1.8f, app.cardRot.x * 0.35f};
 
     ui.push_transform(ct);
     draw_card_back(ui);
@@ -1487,7 +1498,11 @@ int run_app(aino::WindowConfig cfg) {
 static void mochi_android_main(aino::detail::AndroidApp* a) {
     aino::WindowConfig cfg;
     cfg.native_surface = a->window;
-    cfg.render_scale = 0.0f;   // 跟满窗口物理分辨率
+    // 手机高清屏（1080×2200 物理像素）满分辨率软光栅化一帧要几十毫秒，按下去的弹簧动画会变幻灯片。
+    // 改成按「逻辑尺寸 × 1.5」出图（约 590×1200 像素，和桌面 150% 缩放相当），再由系统放大：
+    // 像素量降到原来的三分之一左右，按钮弹簧 / 团子表情都能跑满 60fps。
+    cfg.render_density = 1.5f;
+    cfg.render_max_pixels = 0.95e6f;
     cfg.ime_java_class = "dev.aino.bridge.AinoImeView";
     cfg.title = "Mochi Calc";
     cfg.anim_fps = 60.0f;
